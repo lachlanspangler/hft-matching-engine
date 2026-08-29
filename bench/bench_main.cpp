@@ -9,6 +9,7 @@
 #include <cstdio>
 #include <cstring>
 #include <string>
+#include <thread>
 #include <vector>
 
 #include "array_book.hpp"
@@ -16,6 +17,7 @@
 #include "latency_histogram.hpp"
 #include "naive_book.hpp"
 #include "order.hpp"
+#include "spsc_ring.hpp"
 
 using namespace lob;
 using Clock = std::chrono::steady_clock;
@@ -81,20 +83,96 @@ void run_benchmark(const char* name, const std::vector<Command>& flow, std::size
     std::printf("  fill checksum  : %llu\n\n", (unsigned long long)fill_checksum);
 }
 
+// Command tagged with the time it entered the queue, so the consumer can
+// compute end-to-end tick-to-trade latency: enqueue -> dequeue -> matched.
+struct Slot {
+    Command cmd;
+    std::uint64_t enqueue_ns;
+};
+
+// End-to-end mode: a producer thread streams orders into the lock-free ring and
+// a separate consumer thread runs the matching engine. Latency is measured from
+// the moment an order is enqueued to the moment it has been matched, so it
+// includes the queue hop and cross-core cache-coherence cost -- the part a
+// single-threaded microbenchmark hides.
+//
+// The producer is PACED to `rate` orders/sec. This matters: if you push as fast
+// as possible, the ring saturates and you measure queue backlog (millions of
+// ns), not latency. Injecting at a fixed rate below the consumer's capacity
+// keeps the queue shallow so the histogram reflects real tick-to-trade cost.
+// (Thread affinity is not pinned on macOS, so the tail also reflects the
+// scheduler.)
+void run_ring_benchmark(const std::vector<Command>& flow, std::size_t warmup, double rate) {
+    static SpscRing<Slot, (1u << 16)> ring;
+    LatencyHistogram hist(1u << 20);  // 0..~1 ms at 1 ns resolution
+    const std::size_t total = flow.size();
+    const std::size_t timed = total - warmup;
+
+    std::thread consumer([&] {
+        ArrayBook book;
+        std::uint64_t fill_checksum = 0;
+        auto on_fill = [&](const Fill& f) { fill_checksum += f.qty; };
+        std::size_t seen = 0;
+        Slot slot;
+        while (seen < total) {
+            if (!ring.try_pop(slot)) continue;
+            book.process(slot.cmd, on_fill);
+            if (seen >= warmup) hist.record(now_ns() - slot.enqueue_ns);
+            ++seen;
+        }
+        // Keep the checksum observable so the fill loop is not optimized away.
+        std::printf("  fill checksum  : %llu\n", (unsigned long long)fill_checksum);
+    });
+
+    const double interval_ns = rate > 0 ? 1e9 / rate : 0.0;
+    const std::uint64_t wall_start = now_ns();
+    for (std::size_t i = 0; i < total; ++i) {
+        if (interval_ns > 0) {
+            const std::uint64_t due =
+                wall_start + static_cast<std::uint64_t>(static_cast<double>(i) * interval_ns);
+            while (now_ns() < due) { /* spin to the scheduled send time */ }
+        }
+        Slot slot{flow[i], now_ns()};
+        while (!ring.try_push(slot)) { /* spin until the consumer drains a slot */ }
+    }
+    consumer.join();
+    const std::uint64_t wall_end = now_ns();
+
+    const double seconds = static_cast<double>(wall_end - wall_start) / 1e9;
+    const double mops = static_cast<double>(total) / seconds / 1e6;
+
+    std::printf("== ArrayBook via lock-free SPSC ring (tick-to-trade) ==\n");
+    std::printf("  ops timed      : %zu\n", timed);
+    std::printf("  offered rate   : %.2f M ops/s\n", rate / 1e6);
+    std::printf("  achieved rate  : %.2f M ops/s\n", mops);
+    std::printf("  latency  p50   : %llu ns\n", (unsigned long long)hist.percentile(0.50));
+    std::printf("           p90   : %llu ns\n", (unsigned long long)hist.percentile(0.90));
+    std::printf("           p99   : %llu ns\n", (unsigned long long)hist.percentile(0.99));
+    std::printf("           p99.9 : %llu ns\n", (unsigned long long)hist.percentile(0.999));
+    std::printf("           max   : %llu ns\n", (unsigned long long)hist.max());
+    std::printf("           mean  : %.1f ns\n\n", hist.mean());
+}
+
 }  // namespace
 
 int main(int argc, char** argv) {
     FlowConfig cfg;
     std::string engine = "naive";
+    std::string mode = "single";
     double warmup_frac = 0.1;
+    double rate = 5e6;  // ring-mode offered load (orders/sec)
 
     for (int i = 1; i < argc; ++i) {
         if (std::strcmp(argv[i], "--n") == 0 && i + 1 < argc) {
             cfg.count = std::stoull(argv[++i]);
         } else if (std::strcmp(argv[i], "--engine") == 0 && i + 1 < argc) {
             engine = argv[++i];
+        } else if (std::strcmp(argv[i], "--mode") == 0 && i + 1 < argc) {
+            mode = argv[++i];  // single (default) | ring
         } else if (std::strcmp(argv[i], "--warmup") == 0 && i + 1 < argc) {
             warmup_frac = std::stod(argv[++i]);
+        } else if (std::strcmp(argv[i], "--rate") == 0 && i + 1 < argc) {
+            rate = std::stod(argv[++i]);
         }
     }
 
@@ -103,6 +181,11 @@ int main(int argc, char** argv) {
     const std::size_t warmup = static_cast<std::size_t>(warmup_frac * flow.size());
     std::printf("timer overhead (p50 of paired now() calls): %llu ns\n\n",
                 (unsigned long long)measure_timer_overhead());
+
+    if (mode == "ring") {
+        run_ring_benchmark(flow, warmup, rate);
+        return 0;
+    }
 
     if (engine == "naive" || engine == "both") {
         run_benchmark<NaiveBook>("NaiveBook (std::map)", flow, warmup);

@@ -19,11 +19,17 @@ add_compile_options(-Wall -Wextra)
 add_library(lob INTERFACE)
 target_include_directories(lob INTERFACE ${CMAKE_CURRENT_SOURCE_DIR}/include)
 
+find_package(Threads REQUIRED)
+
 add_executable(bench bench/bench_main.cpp)
-target_link_libraries(bench PRIVATE lob)
+target_link_libraries(bench PRIVATE lob Threads::Threads)
 target_include_directories(bench PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/bench)
 
 enable_testing()
 add_executable(test_book tests/test_book.cpp)
 target_link_libraries(test_book PRIVATE lob)
 add_test(NAME test_book COMMAND test_book)
+
+add_executable(test_ring tests/test_ring.cpp)
+target_link_libraries(test_ring PRIVATE lob Threads::Threads)
+add_test(NAME test_ring COMMAND test_ring)
