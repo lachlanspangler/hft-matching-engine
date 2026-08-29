@@ -18,3 +18,8 @@ add_compile_options(-Wall -Wextra)
 # Header-only core: everything the engine needs lives in include/.
 add_library(lob INTERFACE)
 target_include_directories(lob INTERFACE ${CMAKE_CURRENT_SOURCE_DIR}/include)
+
+enable_testing()
+add_executable(test_book tests/test_book.cpp)
+target_link_libraries(test_book PRIVATE lob)
+add_test(NAME test_book COMMAND test_book)
