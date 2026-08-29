@@ -8,6 +8,7 @@
 #include <string>
 #include <vector>
 
+#include "array_book.hpp"
 #include "naive_book.hpp"
 #include "order.hpp"
 
@@ -112,6 +113,7 @@ void run_all(const char* name) {
 
 int main() {
     run_all<NaiveBook>("NaiveBook");
+    run_all<ArrayBook>("ArrayBook");
     if (g_failures == 0) {
         std::printf("\nAll checks passed.\n");
         return 0;

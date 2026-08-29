@@ -11,6 +11,7 @@
 #include <string>
 #include <vector>
 
+#include "array_book.hpp"
 #include "flow.hpp"
 #include "latency_histogram.hpp"
 #include "naive_book.hpp"
@@ -103,10 +104,14 @@ int main(int argc, char** argv) {
     std::printf("timer overhead (p50 of paired now() calls): %llu ns\n\n",
                 (unsigned long long)measure_timer_overhead());
 
-    if (engine == "naive") {
+    if (engine == "naive" || engine == "both") {
         run_benchmark<NaiveBook>("NaiveBook (std::map)", flow, warmup);
-    } else {
-        std::printf("unknown engine '%s'\n", engine.c_str());
+    }
+    if (engine == "array" || engine == "both") {
+        run_benchmark<ArrayBook>("ArrayBook (price ladder + pool)", flow, warmup);
+    }
+    if (engine != "naive" && engine != "array" && engine != "both") {
+        std::printf("unknown engine '%s' (use naive|array|both)\n", engine.c_str());
         return 1;
     }
     return 0;
