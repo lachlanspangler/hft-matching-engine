@@ -1,0 +1,20 @@
+cmake_minimum_required(VERSION 3.16)
+project(hft_matching_engine CXX)
+
+set(CMAKE_CXX_STANDARD 20)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+
+if(NOT CMAKE_BUILD_TYPE)
+  set(CMAKE_BUILD_TYPE Release)
+endif()
+
+# Aggressive optimization for the benchmark build; -march=native lets the
+# compiler use the host's full instruction set (this is a benchmark, not a
+# redistributable binary).
+set(CMAKE_CXX_FLAGS_RELEASE "-O3 -DNDEBUG -march=native")
+
+add_compile_options(-Wall -Wextra)
+
+# Header-only core: everything the engine needs lives in include/.
+add_library(lob INTERFACE)
+target_include_directories(lob INTERFACE ${CMAKE_CURRENT_SOURCE_DIR}/include)
