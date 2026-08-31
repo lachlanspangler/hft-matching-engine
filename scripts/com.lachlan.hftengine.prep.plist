@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  launchd agent template for the supervised-cadence prep job.
+
+  Install:
+    cp scripts/com.lachlan.hftengine.prep.plist ~/Library/LaunchAgents/
+    launchctl load ~/Library/LaunchAgents/com.lachlan.hftengine.prep.plist
+
+  Uninstall:
+    launchctl unload ~/Library/LaunchAgents/com.lachlan.hftengine.prep.plist
+    rm ~/Library/LaunchAgents/com.lachlan.hftengine.prep.plist
+
+  StartInterval is 129600 seconds (36 hours) => roughly once every 1.5 days.
+  The job only runs while you are logged in; it skips itself unless main is
+  clean, so it never disturbs in-flight work.
+-->
+<plist version="1.0">
+<dict>
+    <key>Label</key>
+    <string>com.lachlan.hftengine.prep</string>
+
+    <key>ProgramArguments</key>
+    <array>
+        <string>/bin/bash</string>
+        <string>/Users/spanglew/hft-matching-engine/scripts/prep_next.sh</string>
+    </array>
+
+    <key>StartInterval</key>
+    <integer>129600</integer>
+
+    <key>RunAtLoad</key>
+    <false/>
+
+    <key>StandardOutPath</key>
+    <string>/Users/spanglew/hft-matching-engine/scripts/launchd.out</string>
+    <key>StandardErrorPath</key>
+    <string>/Users/spanglew/hft-matching-engine/scripts/launchd.err</string>
+</dict>
+</plist>
