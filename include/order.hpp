@@ -18,6 +18,7 @@ enum class OpType : std::uint8_t {
     Add,     // resting limit order
     Cancel,  // cancel by order id
     Market,  // marketable order that sweeps the opposite side
+    Modify,  // cancel/replace a resting order (price = new price, qty = new qty)
 };
 
 // A single inbound instruction to the matching engine. This is intentionally a

@@ -55,6 +55,9 @@ public:
             case OpType::Cancel:
                 cancel(cmd.id);
                 break;
+            case OpType::Modify:
+                modify(cmd, on_fill);
+                break;
         }
     }
 
@@ -146,6 +149,29 @@ private:
         } else {
             if (best_ask_ < 0 || li < best_ask_) best_ask_ = li;
         }
+    }
+
+    // See NaiveBook::modify for the semantics; both engines must agree.
+    template <class OnFill>
+    void modify(const Command& cmd, OnFill&& on_fill) {
+        if (cmd.id >= id_to_node_.size()) return;
+        const std::uint32_t ni = id_to_node_[cmd.id];
+        if (ni == kNil) return;
+        Node& node = pool_[ni];
+        const Price old_price = min_price_ + node.level;
+        const Side side = node.side;
+
+        if (cmd.price == old_price && cmd.qty > 0 && cmd.qty <= node.qty) {
+            node.qty = cmd.qty;  // shrink in place, keep priority
+            return;
+        }
+
+        cancel(cmd.id);
+        if (cmd.qty == 0) return;
+        if (side == Side::Buy)
+            add<Side::Buy>(cmd.price, cmd.qty, cmd.id, /*rest=*/true, on_fill);
+        else
+            add<Side::Sell>(cmd.price, cmd.qty, cmd.id, /*rest=*/true, on_fill);
     }
 
     void cancel(OrderId id) {

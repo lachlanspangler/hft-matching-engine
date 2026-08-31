@@ -9,7 +9,7 @@ merged.
 Each item is scoped to land in a single focused session and to be something you
 can explain in an interview.
 
-- [ ] **Order modify (cancel/replace).** Add an `OpType::Modify` that changes a
+- [x] **Order modify (cancel/replace).** Add an `OpType::Modify` that changes a
       resting order's price and/or quantity. A price change or size increase
       loses time priority (re-queue at the tail); a pure size decrease keeps it.
       Cover both books; assert identical behavior via the fill checksum.

@@ -46,6 +46,9 @@ public:
             case OpType::Cancel:
                 cancel(cmd.id);
                 break;
+            case OpType::Modify:
+                modify(cmd, std::forward<OnFill>(on_fill));
+                break;
         }
     }
 
@@ -115,6 +118,29 @@ private:
             queue.push_back(Resting{id, qty});
             index_[id] = Locator{S, px, std::prev(queue.end())};
         }
+    }
+
+    // Cancel/replace. A pure size reduction at the same price keeps the order's
+    // place in the FIFO queue; any price change or size increase loses time
+    // priority (cancel + re-add at the tail), and a repriced order matches
+    // immediately if it now crosses. An unknown id is a no-op.
+    template <class OnFill>
+    void modify(const Command& cmd, OnFill&& on_fill) {
+        auto found = index_.find(cmd.id);
+        if (found == index_.end()) return;
+        const Locator loc = found->second;
+
+        if (cmd.price == loc.price && cmd.qty > 0 && cmd.qty <= loc.it->qty) {
+            loc.it->qty = cmd.qty;  // shrink in place, keep priority
+            return;
+        }
+
+        const Side side = loc.side;
+        cancel(cmd.id);
+        if (cmd.qty == 0) return;
+        const Command re{OpType::Add, side, cmd.price, cmd.qty, cmd.id};
+        if (side == Side::Buy) add<Side::Buy>(re, std::forward<OnFill>(on_fill), true);
+        else add<Side::Sell>(re, std::forward<OnFill>(on_fill), true);
     }
 
     void cancel(OrderId id) {

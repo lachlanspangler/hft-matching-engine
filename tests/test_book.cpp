@@ -42,6 +42,9 @@ Command mkt(Side s, Quantity q, OrderId id) {
     return Command{OpType::Market, s, 0, q, id};
 }
 Command cxl(OrderId id) { return Command{OpType::Cancel, Side::Buy, 0, 0, id}; }
+Command mod(Price px, Quantity q, OrderId id) {
+    return Command{OpType::Modify, Side::Buy, px, q, id};
+}
 
 template <class Book>
 void test_simple_cross(const char* name) {
@@ -101,12 +104,60 @@ void test_market_sweep(const char* name) {
 }
 
 template <class Book>
+void test_modify_reduce_keeps_priority(const char* name) {
+    std::printf("[%s] modify: pure size reduction keeps FIFO priority\n", name);
+    Book book;
+    // Two asks at 101; shrink the first, then hit the level.
+    auto fills = run(book, {add(Side::Sell, 101, 5, 1), add(Side::Sell, 101, 3, 2),
+                            mod(101, 2, 1), add(Side::Buy, 101, 3, 3)});
+    CHECK(fills.size() == 2);
+    CHECK(fills[0].maker_id == 1 && fills[0].qty == 2);  // still first, now size 2
+    CHECK(fills[1].maker_id == 2 && fills[1].qty == 1);
+}
+
+template <class Book>
+void test_modify_reprice_requeues(const char* name) {
+    std::printf("[%s] modify: reprice re-queues at the new level\n", name);
+    Book book;
+    // Move order 1 from 101 up to 103; order 2 at 102 becomes the best ask.
+    auto fills = run(book, {add(Side::Sell, 101, 5, 1), add(Side::Sell, 102, 5, 2),
+                            mod(103, 5, 1), add(Side::Buy, 102, 5, 3)});
+    CHECK(fills.size() == 1);
+    CHECK(fills[0].maker_id == 2);  // 1 is now at 103, out of the way
+    CHECK(book.resting_count() == 1);
+}
+
+template <class Book>
+void test_modify_into_cross(const char* name) {
+    std::printf("[%s] modify: repricing into a cross trades immediately\n", name);
+    Book book;
+    auto fills = run(book, {add(Side::Buy, 100, 5, 1), add(Side::Sell, 105, 5, 2),
+                            mod(100, 5, 2)});
+    CHECK(fills.size() == 1);
+    CHECK(fills[0].maker_id == 1 && fills[0].taker_id == 2);
+    CHECK(fills[0].price == 100 && fills[0].qty == 5);
+}
+
+template <class Book>
+void test_modify_unknown_noop(const char* name) {
+    std::printf("[%s] modify: unknown id is a no-op\n", name);
+    Book book;
+    auto fills = run(book, {add(Side::Sell, 101, 5, 1), mod(101, 3, 999)});
+    CHECK(fills.empty());
+    CHECK(book.resting_count() == 1);
+}
+
+template <class Book>
 void run_all(const char* name) {
     test_simple_cross<Book>(name);
     test_price_time_priority<Book>(name);
     test_rest_then_hit<Book>(name);
     test_cancel<Book>(name);
     test_market_sweep<Book>(name);
+    test_modify_reduce_keeps_priority<Book>(name);
+    test_modify_reprice_requeues<Book>(name);
+    test_modify_into_cross<Book>(name);
+    test_modify_unknown_noop<Book>(name);
 }
 
 }  // namespace
