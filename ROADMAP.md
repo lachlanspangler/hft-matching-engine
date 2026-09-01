@@ -16,7 +16,7 @@ can explain in an interview.
 - [x] **Depth & imbalance API.** Expose top-N bid/ask levels with aggregate
       size, plus an order-book-imbalance ratio. Print live depth in the bench
       summary. This is the input a real signal/quoting layer would consume.
-- [ ] **Bursty flow model.** Add a second `generate_flow` variant with clustered
+- [x] **Bursty flow model.** Add a second `generate_flow` variant with clustered
       arrivals (Poisson base rate with occasional bursts) so the latency tail is
       stressed the way real markets stress it, not uniformly.
 - [ ] **Ring occupancy + backpressure report.** Track max/mean ring occupancy

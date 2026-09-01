@@ -81,6 +81,25 @@ ring. Measuring latency requires offering load *below* the consumer's capacity;
 otherwise you measure the queue, not the engine. See the comment in
 `run_ring_benchmark`.
 
+## Uniform vs. bursty flow
+
+Uniform flow understates the tail. The `--flow bursty` generator injects
+periodic runs of oversized marketable orders that sweep several levels at once —
+which is where real latency tails come from. Same engine, 3M ops:
+
+| | Uniform | Bursty |
+|---|--:|--:|
+| mean | ~20 ns | ~32 ns |
+| p99 | ~83 ns | ~84 ns |
+| **p99.9** | ~208 ns | **~2.6 µs** |
+
+The median barely moves; the tail blows out ~12×. That gap is the honest story —
+an engine's typical latency is easy, its behavior under a burst is what matters.
+
+```bash
+./build/bench --n 3000000 --engine array --flow bursty
+```
+
 ## What changed, and why it's faster
 
 Every optimization maps to a specific cost removed from the hot path:

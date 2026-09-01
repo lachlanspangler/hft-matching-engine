@@ -165,6 +165,7 @@ int main(int argc, char** argv) {
     FlowConfig cfg;
     std::string engine = "naive";
     std::string mode = "single";
+    std::string flow_kind = "uniform";
     double warmup_frac = 0.1;
     double rate = 5e6;  // ring-mode offered load (orders/sec)
 
@@ -179,11 +180,14 @@ int main(int argc, char** argv) {
             warmup_frac = std::stod(argv[++i]);
         } else if (std::strcmp(argv[i], "--rate") == 0 && i + 1 < argc) {
             rate = std::stod(argv[++i]);
+        } else if (std::strcmp(argv[i], "--flow") == 0 && i + 1 < argc) {
+            flow_kind = argv[++i];  // uniform (default) | bursty
         }
     }
 
-    std::printf("generating %zu commands...\n", cfg.count);
-    const std::vector<Command> flow = generate_flow(cfg);
+    std::printf("generating %zu %s commands...\n", cfg.count, flow_kind.c_str());
+    const std::vector<Command> flow =
+        flow_kind == "bursty" ? generate_bursty_flow(cfg) : generate_flow(cfg);
     const std::size_t warmup = static_cast<std::size_t>(warmup_frac * flow.size());
     std::printf("timer overhead (p50 of paired now() calls): %llu ns\n\n",
                 (unsigned long long)measure_timer_overhead());
