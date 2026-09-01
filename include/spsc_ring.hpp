@@ -36,6 +36,18 @@ public:
         return true;
     }
 
+    // Usable capacity (one slot is reserved to distinguish full from empty).
+    static constexpr std::size_t capacity() { return Capacity - 1; }
+
+    // Approximate number of queued items. Reads both indices relaxed, so it is a
+    // sampling metric (may be off by one under concurrent push/pop), not a
+    // synchronization point. Cheap enough to poll for a backpressure gauge.
+    std::size_t approx_size() const {
+        const std::size_t t = tail_.load(std::memory_order_relaxed);
+        const std::size_t h = head_.load(std::memory_order_relaxed);
+        return (t - h) & kMask;
+    }
+
     bool try_pop(T& out) {
         const std::size_t head = head_.load(std::memory_order_relaxed);
         if (head == tail_cache_) {

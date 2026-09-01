@@ -131,6 +131,8 @@ void run_ring_benchmark(const std::vector<Command>& flow, std::size_t warmup, do
     });
 
     const double interval_ns = rate > 0 ? 1e9 / rate : 0.0;
+    std::size_t occ_max = 0, occ_samples = 0;
+    std::uint64_t occ_sum = 0;
     const std::uint64_t wall_start = now_ns();
     for (std::size_t i = 0; i < total; ++i) {
         if (interval_ns > 0) {
@@ -140,6 +142,13 @@ void run_ring_benchmark(const std::vector<Command>& flow, std::size_t warmup, do
         }
         Slot slot{flow[i], now_ns()};
         while (!ring.try_push(slot)) { /* spin until the consumer drains a slot */ }
+        // Sample queue depth periodically to keep the probe off the hot path.
+        if ((i & 255) == 0) {
+            const std::size_t occ = ring.approx_size();
+            if (occ > occ_max) occ_max = occ;
+            occ_sum += occ;
+            ++occ_samples;
+        }
     }
     consumer.join();
     const std::uint64_t wall_end = now_ns();
@@ -147,10 +156,16 @@ void run_ring_benchmark(const std::vector<Command>& flow, std::size_t warmup, do
     const double seconds = static_cast<double>(wall_end - wall_start) / 1e9;
     const double mops = static_cast<double>(total) / seconds / 1e6;
 
+    const double occ_mean =
+        occ_samples ? static_cast<double>(occ_sum) / static_cast<double>(occ_samples) : 0.0;
+
     std::printf("== ArrayBook via lock-free SPSC ring (tick-to-trade) ==\n");
     std::printf("  ops timed      : %zu\n", timed);
     std::printf("  offered rate   : %.2f M ops/s\n", rate / 1e6);
     std::printf("  achieved rate  : %.2f M ops/s\n", mops);
+    std::printf("  ring occupancy : mean %.1f / max %zu of %zu (%.0f%% peak)\n", occ_mean,
+                occ_max, ring.capacity(),
+                100.0 * static_cast<double>(occ_max) / static_cast<double>(ring.capacity()));
     std::printf("  latency  p50   : %llu ns\n", (unsigned long long)hist.percentile(0.50));
     std::printf("           p90   : %llu ns\n", (unsigned long long)hist.percentile(0.90));
     std::printf("           p99   : %llu ns\n", (unsigned long long)hist.percentile(0.99));

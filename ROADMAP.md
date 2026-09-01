@@ -19,7 +19,7 @@ can explain in an interview.
 - [x] **Bursty flow model.** Add a second `generate_flow` variant with clustered
       arrivals (Poisson base rate with occasional bursts) so the latency tail is
       stressed the way real markets stress it, not uniformly.
-- [ ] **Ring occupancy + backpressure report.** Track max/mean ring occupancy
+- [x] **Ring occupancy + backpressure report.** Track max/mean ring occupancy
       during the tick-to-trade run and report it, so the pacing/saturation story
       is measured rather than asserted.
 - [ ] **TWAP execution demo.** A small strategy that liquidates a target

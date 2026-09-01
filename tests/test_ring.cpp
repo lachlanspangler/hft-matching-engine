@@ -24,10 +24,13 @@ int main() {
     {
         SpscRing<int, 4> ring;  // usable capacity is 3 (one slot reserved)
         int out = 0;
+        CHECK(ring.capacity() == 3);
+        CHECK(ring.approx_size() == 0);
         CHECK(!ring.try_pop(out));  // empty
         CHECK(ring.try_push(1));
         CHECK(ring.try_push(2));
         CHECK(ring.try_push(3));
+        CHECK(ring.approx_size() == 3);
         CHECK(!ring.try_push(4));  // full
         CHECK(ring.try_pop(out) && out == 1);
         CHECK(ring.try_pop(out) && out == 2);
