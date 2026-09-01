@@ -1,8 +1,8 @@
 # hft-matching-engine
 
 A low-latency limit-order-book **matching engine** in C++20, built as a
-performance study. The point of this repo is not that it matches orders —
-plenty of engines do — but *how fast* it does so and *why*, measured with a
+performance study. The point of this repo is not that it matches orders,
+plenty of engines do but how fast it does so and why, measured with a
 proper latency harness reporting p50 / p99 / p99.9 tail latency and throughput.
 
 ## What's here
