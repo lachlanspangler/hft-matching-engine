@@ -25,6 +25,10 @@ add_executable(bench bench/bench_main.cpp)
 target_link_libraries(bench PRIVATE lob Threads::Threads)
 target_include_directories(bench PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/bench)
 
+add_executable(twap_demo bench/twap_demo.cpp)
+target_link_libraries(twap_demo PRIVATE lob)
+target_include_directories(twap_demo PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/bench)
+
 enable_testing()
 add_executable(test_book tests/test_book.cpp)
 target_link_libraries(test_book PRIVATE lob)

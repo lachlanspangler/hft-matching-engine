@@ -22,7 +22,7 @@ can explain in an interview.
 - [x] **Ring occupancy + backpressure report.** Track max/mean ring occupancy
       during the tick-to-trade run and report it, so the pacing/saturation story
       is measured rather than asserted.
-- [ ] **TWAP execution demo.** A small strategy that liquidates a target
+- [x] **TWAP execution demo.** A small strategy that liquidates a target
       quantity through the engine on a schedule and reports implementation
       shortfall vs. the arrival mid. Connects the engine to an execution result.
 - [ ] **CSV latency export + plot.** Dump the histogram to CSV and add a tiny

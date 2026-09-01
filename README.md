@@ -26,6 +26,16 @@ cmake --build build
 
 Requires a C++20 compiler. The release build uses `-O3 -march=native`.
 
+Run the pieces:
+
+```bash
+./build/test_book && ./build/test_ring            # correctness
+./build/bench --n 5000000 --engine both           # throughput + latency
+./build/bench --n 5000000 --mode ring --rate 5e6  # tick-to-trade
+./build/bench --n 3000000 --engine array --flow bursty
+./build/twap_demo                                 # execution: shortfall vs. dumping
+```
+
 ## Layout
 
 ```
