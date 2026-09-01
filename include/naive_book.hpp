@@ -1,10 +1,12 @@
 #pragma once
 
 #include <cstdint>
-#include <functional>
 #include <list>
 #include <map>
+#include <optional>
 #include <unordered_map>
+#include <utility>
+#include <vector>
 
 #include "order.hpp"
 
@@ -54,6 +56,40 @@ public:
 
     bool empty() const { return bids_.empty() && asks_.empty(); }
     std::size_t resting_count() const { return index_.size(); }
+
+    std::optional<Price> best_bid() const {
+        return bids_.empty() ? std::nullopt : std::optional<Price>(bids_.begin()->first);
+    }
+    std::optional<Price> best_ask() const {
+        return asks_.empty() ? std::nullopt : std::optional<Price>(asks_.begin()->first);
+    }
+
+    // Top-N levels on one side, best first, each with aggregate resting size.
+    std::vector<std::pair<Price, Quantity>> depth(Side side, int levels) const {
+        std::vector<std::pair<Price, Quantity>> out;
+        auto collect = [&](const auto& book_side) {
+            for (const auto& [px, queue] : book_side) {
+                if (static_cast<int>(out.size()) >= levels) break;
+                Quantity vol = 0;
+                for (const auto& r : queue) vol += r.qty;
+                out.emplace_back(px, vol);
+            }
+        };
+        if (side == Side::Buy) collect(bids_);
+        else collect(asks_);
+        return out;
+    }
+
+    // Order-book imbalance over the top N levels: +1 all bid, -1 all ask.
+    double imbalance(int levels) const {
+        std::uint64_t bid_vol = 0, ask_vol = 0;
+        for (const auto& [px, v] : depth(Side::Buy, levels)) bid_vol += v;
+        for (const auto& [px, v] : depth(Side::Sell, levels)) ask_vol += v;
+        const std::uint64_t total = bid_vol + ask_vol;
+        return total == 0 ? 0.0
+                          : (static_cast<double>(bid_vol) - static_cast<double>(ask_vol)) /
+                                static_cast<double>(total);
+    }
 
 private:
     struct Locator {

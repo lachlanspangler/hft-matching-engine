@@ -13,7 +13,7 @@ can explain in an interview.
       resting order's price and/or quantity. A price change or size increase
       loses time priority (re-queue at the tail); a pure size decrease keeps it.
       Cover both books; assert identical behavior via the fill checksum.
-- [ ] **Depth & imbalance API.** Expose top-N bid/ask levels with aggregate
+- [x] **Depth & imbalance API.** Expose top-N bid/ask levels with aggregate
       size, plus an order-book-imbalance ratio. Print live depth in the bench
       summary. This is the input a real signal/quoting layer would consume.
 - [ ] **Bursty flow model.** Add a second `generate_flow` variant with clustered

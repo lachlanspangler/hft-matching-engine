@@ -80,6 +80,12 @@ void run_benchmark(const char* name, const std::vector<Command>& flow, std::size
     std::printf("           p99.9 : %llu ns\n", (unsigned long long)hist.percentile(0.999));
     std::printf("           max   : %llu ns\n", (unsigned long long)hist.max());
     std::printf("           mean  : %.1f ns\n", hist.mean());
+
+    const auto bb = book.best_bid();
+    const auto ba = book.best_ask();
+    std::printf("  book at end    : best bid %s / best ask %s, imbalance(5) %+.3f\n",
+                bb ? std::to_string(*bb).c_str() : "-",
+                ba ? std::to_string(*ba).c_str() : "-", book.imbalance(5));
     std::printf("  fill checksum  : %llu\n\n", (unsigned long long)fill_checksum);
 }
 

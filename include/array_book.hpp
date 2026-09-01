@@ -2,6 +2,8 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <optional>
+#include <utility>
 #include <vector>
 
 #include "order.hpp"
@@ -64,11 +66,52 @@ public:
     bool empty() const { return best_bid_ < 0 && best_ask_ < 0; }
     std::size_t resting_count() const { return live_; }
 
+    std::optional<Price> best_bid() const {
+        return best_bid_ < 0 ? std::nullopt : std::optional<Price>(min_price_ + best_bid_);
+    }
+    std::optional<Price> best_ask() const {
+        return best_ask_ < 0 ? std::nullopt : std::optional<Price>(min_price_ + best_ask_);
+    }
+
+    // Top-N occupied levels on one side, best first, with aggregate size.
+    std::vector<std::pair<Price, Quantity>> depth(Side side, int levels) const {
+        std::vector<std::pair<Price, Quantity>> out;
+        if (side == Side::Buy) {
+            for (std::int32_t li = best_bid_; li >= 0 && static_cast<int>(out.size()) < levels; --li) {
+                if (levels_[li].head != kNil) out.emplace_back(min_price_ + li, level_volume(li));
+            }
+        } else {
+            const std::int32_t n = static_cast<std::int32_t>(levels_.size());
+            for (std::int32_t li = best_ask_; li >= 0 && li < n && static_cast<int>(out.size()) < levels; ++li) {
+                if (levels_[li].head != kNil) out.emplace_back(min_price_ + li, level_volume(li));
+            }
+        }
+        return out;
+    }
+
+    double imbalance(int levels) const {
+        std::uint64_t bid_vol = 0, ask_vol = 0;
+        for (const auto& [px, v] : depth(Side::Buy, levels)) bid_vol += v;
+        for (const auto& [px, v] : depth(Side::Sell, levels)) ask_vol += v;
+        const std::uint64_t total = bid_vol + ask_vol;
+        return total == 0 ? 0.0
+                          : (static_cast<double>(bid_vol) - static_cast<double>(ask_vol)) /
+                                static_cast<double>(total);
+    }
+
 private:
     struct Level {
         std::uint32_t head = kNil;
         std::uint32_t tail = kNil;
     };
+
+    Quantity level_volume(std::int32_t li) const {
+        Quantity vol = 0;
+        for (std::uint32_t ni = levels_[li].head; ni != kNil; ni = pool_[ni].next) {
+            vol += pool_[ni].qty;
+        }
+        return vol;
+    }
 
     Price max_price() const {
         return min_price_ + static_cast<Price>(levels_.size()) - 1;

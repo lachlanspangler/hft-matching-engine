@@ -148,6 +148,23 @@ void test_modify_unknown_noop(const char* name) {
 }
 
 template <class Book>
+void test_depth_and_imbalance(const char* name) {
+    std::printf("[%s] depth aggregation + imbalance\n", name);
+    Book book;
+    run(book, {add(Side::Buy, 100, 4, 1), add(Side::Buy, 100, 6, 2),
+               add(Side::Buy, 99, 5, 3), add(Side::Sell, 102, 3, 4)});
+    auto bids = book.depth(Side::Buy, 5);
+    CHECK(bids.size() == 2);
+    CHECK(bids[0].first == 100 && bids[0].second == 10);  // 4 + 6 aggregated
+    CHECK(bids[1].first == 99 && bids[1].second == 5);
+    auto asks = book.depth(Side::Sell, 5);
+    CHECK(asks.size() == 1 && asks[0].first == 102 && asks[0].second == 3);
+    // bid_vol = 15, ask_vol = 3 -> (15-3)/18 = 0.667
+    const double imb = book.imbalance(5);
+    CHECK(imb > 0.66 && imb < 0.67);
+}
+
+template <class Book>
 void run_all(const char* name) {
     test_simple_cross<Book>(name);
     test_price_time_priority<Book>(name);
@@ -158,6 +175,7 @@ void run_all(const char* name) {
     test_modify_reprice_requeues<Book>(name);
     test_modify_into_cross<Book>(name);
     test_modify_unknown_noop<Book>(name);
+    test_depth_and_imbalance<Book>(name);
 }
 
 }  // namespace
