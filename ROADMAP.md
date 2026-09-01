@@ -28,6 +28,6 @@ can explain in an interview.
 - [x] **CSV latency export + plot.** Dump the histogram to CSV and add a tiny
       Python script that renders the latency distribution, so the README can
       show a real chart instead of a table.
-- [ ] **Affinity / pinning notes.** Abstract a `pin_thread()` no-op on macOS and
+- [x] **Affinity / pinning notes.** Abstract a `pin_thread()` no-op on macOS and
       a real implementation path for Linux, and document the expected tail
       improvement from core isolation.

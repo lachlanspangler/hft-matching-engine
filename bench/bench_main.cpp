@@ -12,6 +12,7 @@
 #include <thread>
 #include <vector>
 
+#include "affinity.hpp"
 #include "array_book.hpp"
 #include "flow.hpp"
 #include "latency_histogram.hpp"
@@ -138,13 +139,14 @@ struct Slot {
 // keeps the queue shallow so the histogram reflects real tick-to-trade cost.
 // (Thread affinity is not pinned on macOS, so the tail also reflects the
 // scheduler.)
-void run_ring_benchmark(const std::vector<Command>& flow, std::size_t warmup, double rate) {
+void run_ring_benchmark(const std::vector<Command>& flow, std::size_t warmup, double rate, bool pin) {
     static SpscRing<Slot, (1u << 16)> ring;
     LatencyHistogram hist(1u << 20);  // 0..~1 ms at 1 ns resolution
     const std::size_t total = flow.size();
     const std::size_t timed = total - warmup;
 
     std::thread consumer([&] {
+        if (pin) pin_thread(2);  // engine on its own core (Linux; no-op on macOS)
         ArrayBook book;
         std::uint64_t fill_checksum = 0;
         auto on_fill = [&](const Fill& f) { fill_checksum += f.qty; };
@@ -160,6 +162,7 @@ void run_ring_benchmark(const std::vector<Command>& flow, std::size_t warmup, do
         std::printf("  fill checksum  : %llu\n", (unsigned long long)fill_checksum);
     });
 
+    const bool producer_pinned = pin && pin_thread(3);  // feed on a separate core
     const double interval_ns = rate > 0 ? 1e9 / rate : 0.0;
     std::size_t occ_max = 0, occ_samples = 0;
     std::uint64_t occ_sum = 0;
@@ -191,6 +194,9 @@ void run_ring_benchmark(const std::vector<Command>& flow, std::size_t warmup, do
 
     std::printf("== ArrayBook via lock-free SPSC ring (tick-to-trade) ==\n");
     std::printf("  ops timed      : %zu\n", timed);
+    std::printf("  pinning        : %s (backend: %s)\n",
+                pin ? (producer_pinned ? "requested, applied" : "requested, unsupported") : "off",
+                affinity_backend());
     std::printf("  offered rate   : %.2f M ops/s\n", rate / 1e6);
     std::printf("  achieved rate  : %.2f M ops/s\n", mops);
     std::printf("  ring occupancy : mean %.1f / max %zu of %zu (%.0f%% peak)\n", occ_mean,
@@ -212,6 +218,7 @@ int main(int argc, char** argv) {
     std::string mode = "single";
     std::string flow_kind = "uniform";
     std::string csv_base;
+    bool pin = false;
     double warmup_frac = 0.1;
     double rate = 5e6;  // ring-mode offered load (orders/sec)
 
@@ -230,6 +237,8 @@ int main(int argc, char** argv) {
             flow_kind = argv[++i];  // uniform (default) | bursty
         } else if (std::strcmp(argv[i], "--csv") == 0 && i + 1 < argc) {
             csv_base = argv[++i];  // write per-engine latency histogram to this path
+        } else if (std::strcmp(argv[i], "--pin") == 0) {
+            pin = true;  // pin producer/consumer to dedicated cores (Linux)
         }
     }
 
@@ -241,7 +250,7 @@ int main(int argc, char** argv) {
                 (unsigned long long)measure_timer_overhead());
 
     if (mode == "ring") {
-        run_ring_benchmark(flow, warmup, rate);
+        run_ring_benchmark(flow, warmup, rate, pin);
         return 0;
     }
 

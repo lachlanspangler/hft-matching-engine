@@ -120,6 +120,16 @@ Every optimization maps to a specific cost removed from the hot path:
    lines (no false sharing), and each side caches the other's index to avoid
    re-reading a contended atomic on the steady-state path.
 
+## Thread affinity
+
+`--pin` (ring mode) pins the feed and engine threads to dedicated cores via
+`pthread_setaffinity_np`. On macOS there is no supported per-thread affinity API,
+so it is a no-op and the benchmark says so (`pinning: requested, unsupported`).
+The reason it matters is entirely in the tail: an unpinned thread can be migrated
+or descheduled mid-hot-path, which is what produces the p99.9 spikes above. On a
+Linux box with `isolcpus`/`SCHED_FIFO` and pinning on, that tail tightens toward
+the p50/p90 hop cost instead of the scheduler's whims.
+
 ## Honest limitations
 
 - Synthetic flow, single instrument, fixed price band — not a market replay.
