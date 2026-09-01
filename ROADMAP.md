@@ -25,7 +25,7 @@ can explain in an interview.
 - [x] **TWAP execution demo.** A small strategy that liquidates a target
       quantity through the engine on a schedule and reports implementation
       shortfall vs. the arrival mid. Connects the engine to an execution result.
-- [ ] **CSV latency export + plot.** Dump the histogram to CSV and add a tiny
+- [x] **CSV latency export + plot.** Dump the histogram to CSV and add a tiny
       Python script that renders the latency distribution, so the README can
       show a real chart instead of a table.
 - [ ] **Affinity / pinning notes.** Abstract a `pin_thread()` no-op on macOS and

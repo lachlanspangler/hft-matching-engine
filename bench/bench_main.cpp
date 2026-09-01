@@ -46,8 +46,35 @@ std::uint64_t measure_timer_overhead() {
     return h.percentile(0.50);
 }
 
+// Dump the histogram as latency_ns,count rows for plotting (see plot_latency.py).
+void write_hist_csv(const std::string& path, const LatencyHistogram& hist) {
+    std::FILE* f = std::fopen(path.c_str(), "w");
+    if (!f) {
+        std::printf("  csv: could not open %s\n", path.c_str());
+        return;
+    }
+    std::fprintf(f, "latency_ns,count\n");
+    hist.for_each_bucket([&](std::uint64_t ns, std::uint64_t c) {
+        std::fprintf(f, "%llu,%llu\n", (unsigned long long)ns, (unsigned long long)c);
+    });
+    if (hist.overflow_count()) {
+        std::fprintf(f, "%llu,%llu\n", (unsigned long long)hist.range(),
+                     (unsigned long long)hist.overflow_count());
+    }
+    std::fclose(f);
+    std::printf("  wrote latency csv -> %s\n", path.c_str());
+}
+
+std::string csv_name_for(const std::string& base, const std::string& key) {
+    if (base.empty()) return "";
+    const auto dot = base.rfind(".csv");
+    if (dot == std::string::npos) return base + "." + key + ".csv";
+    return base.substr(0, dot) + "." + key + ".csv";
+}
+
 template <class Book>
-void run_benchmark(const char* name, const std::vector<Command>& flow, std::size_t warmup) {
+void run_benchmark(const char* name, const std::string& key, const std::string& csv_base,
+                   const std::vector<Command>& flow, std::size_t warmup) {
     Book book;
     LatencyHistogram hist;
     std::uint64_t fill_checksum = 0;
@@ -87,6 +114,9 @@ void run_benchmark(const char* name, const std::vector<Command>& flow, std::size
                 bb ? std::to_string(*bb).c_str() : "-",
                 ba ? std::to_string(*ba).c_str() : "-", book.imbalance(5));
     std::printf("  fill checksum  : %llu\n\n", (unsigned long long)fill_checksum);
+
+    const std::string csv = csv_name_for(csv_base, key);
+    if (!csv.empty()) write_hist_csv(csv, hist);
 }
 
 // Command tagged with the time it entered the queue, so the consumer can
@@ -181,6 +211,7 @@ int main(int argc, char** argv) {
     std::string engine = "naive";
     std::string mode = "single";
     std::string flow_kind = "uniform";
+    std::string csv_base;
     double warmup_frac = 0.1;
     double rate = 5e6;  // ring-mode offered load (orders/sec)
 
@@ -197,6 +228,8 @@ int main(int argc, char** argv) {
             rate = std::stod(argv[++i]);
         } else if (std::strcmp(argv[i], "--flow") == 0 && i + 1 < argc) {
             flow_kind = argv[++i];  // uniform (default) | bursty
+        } else if (std::strcmp(argv[i], "--csv") == 0 && i + 1 < argc) {
+            csv_base = argv[++i];  // write per-engine latency histogram to this path
         }
     }
 
@@ -213,10 +246,10 @@ int main(int argc, char** argv) {
     }
 
     if (engine == "naive" || engine == "both") {
-        run_benchmark<NaiveBook>("NaiveBook (std::map)", flow, warmup);
+        run_benchmark<NaiveBook>("NaiveBook (std::map)", "naive", csv_base, flow, warmup);
     }
     if (engine == "array" || engine == "both") {
-        run_benchmark<ArrayBook>("ArrayBook (price ladder + pool)", flow, warmup);
+        run_benchmark<ArrayBook>("ArrayBook (price ladder + pool)", "array", csv_base, flow, warmup);
     }
     if (engine != "naive" && engine != "array" && engine != "both") {
         std::printf("unknown engine '%s' (use naive|array|both)\n", engine.c_str());

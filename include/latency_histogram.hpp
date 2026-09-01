@@ -32,6 +32,17 @@ public:
     std::uint64_t count() const { return total_; }
     std::uint64_t max() const { return max_ns_; }
     double mean() const { return total_ ? static_cast<double>(sum_ns_) / total_ : 0.0; }
+    std::uint64_t range() const { return range_ns_; }
+    std::uint64_t overflow_count() const { return overflow_; }
+
+    // Visit every non-empty in-range bucket as (latency_ns, count). Overflow
+    // samples (>= range) are reported separately via overflow_count().
+    template <class F>
+    void for_each_bucket(F&& f) const {
+        for (std::size_t ns = 0; ns < counts_.size(); ++ns) {
+            if (counts_[ns]) f(static_cast<std::uint64_t>(ns), counts_[ns]);
+        }
+    }
 
     // Smallest latency at or below which `p` fraction of samples fall.
     std::uint64_t percentile(double p) const {
